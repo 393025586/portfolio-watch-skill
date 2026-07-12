@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NVDA · TSLA · AAPL Watch</title>
+<link rel="stylesheet" href="https://alva-ai-static.b-cdn.net/design-system/v1/design-system.css" />
+<script src="https://unpkg.com/@alva-ai/toolkit/dist/browser.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+  html { height: 100%; overflow: hidden; }
+  body { height: 100%; overflow-y: auto; overflow-x: hidden; background: var(--b0-page); }
+
+  .ticker-card { cursor: pointer; border-radius: var(--radius-ct-s); transition: background 0.15s; }
+  .ticker-card.is-focus .widget-body { outline: 0.5px solid var(--line-l9); outline-offset: -0.5px; }
+  .big-value { font-size: 24px; letter-spacing: 0.24px; color: var(--text-n9); line-height: 32px; }
+  .mid-value { font-size: 18px; letter-spacing: 0.18px; color: var(--text-n9); line-height: 26px; }
+  .sub-line { font-size: 12px; color: var(--text-n5); line-height: 20px; letter-spacing: 0.12px; }
+  .value-line { display: flex; align-items: baseline; gap: var(--spacing-xs); flex-wrap: wrap; }
+  .chg-up { color: var(--main-m3); }
+  .chg-down { color: var(--main-m4); }
+  .sig-tags { display: flex; flex-wrap: wrap; gap: var(--spacing-xxs); margin-top: var(--spacing-xs); min-height: 20px; }
+  .kpi-label { font-size: 11px; color: var(--text-n7); letter-spacing: 0.11px; }
+  .kpi-value { font-size: 24px; letter-spacing: 0.24px; color: var(--text-n9); }
+  .kpi-dist { font-size: 12px; letter-spacing: 0.12px; }
+  .empty-note { font-size: 14px; color: var(--text-n5); line-height: 22px; padding: var(--spacing-m) 0; }
+  .timeline-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--spacing-s); margin-bottom: var(--spacing-m); }
+  .sentiment-bar { width: 100%; height: 6px; border-radius: 3px; background: var(--main-m4-10); overflow: hidden; margin-top: var(--spacing-xxs); }
+  .sentiment-bar > div { height: 100%; background: var(--main-m3); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="playbook-container">
+  <div class="widget-grid" style="margin-top: var(--spacing-m);">
+
+    <!-- ── Portfolio header strip ─────────────────────────────── -->
+    <div class="col-8">
+      <div class="section-title">
+        <span class="section-title-text">Portfolio</span>
+        <span class="section-title-sub" id="header-freshness">loading…</span>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">Weighted day move</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="kpi-value" id="hd-move">—</div>
+        <div class="sub-line" id="hd-weights"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">Loudest right now</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="mid-value" id="hd-loudest">—</div>
+        <div class="sub-line" id="hd-loudest-sub"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">Risk backdrop</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="mid-value" id="hd-vix">—</div>
+        <div class="sub-line" id="hd-rates"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">Next catalyst</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="mid-value" id="hd-catalyst">—</div>
+        <div class="sub-line" id="hd-catalyst-sub"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+
+    <!-- ── Macro layer ────────────────────────────────────────── -->
+    <div class="col-8">
+      <div class="section-title">
+        <span class="section-title-text">Macro</span>
+        <span class="section-title-sub">reach: every holding · alerts on ≥2σ moves</span>
+      </div>
+    </div>
+    <div class="col-8" id="macro-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--spacing-xl);align-items:stretch;"></div>
+
+    <!-- ── Industry layer ─────────────────────────────────────── -->
+    <div class="col-8">
+      <div class="section-title">
+        <span class="section-title-text">Industry</span>
+        <span class="section-title-sub">sector proxies · weighted by your exposure</span>
+      </div>
+    </div>
+    <div class="col-thirds" id="industry-cards"></div>
+
+    <!-- ── Company layer ──────────────────────────────────────── -->
+    <div class="col-8">
+      <div class="section-title">
+        <span class="section-title-text">Holdings</span>
+        <span class="section-title-sub" id="company-note">sized by position weight</span>
+      </div>
+    </div>
+    <div class="col-8 widget-grid" id="company-cards" style="grid-column: span 8;"></div>
+
+    <!-- ── Detail ─────────────────────────────────────────────── -->
+    <div class="col-8">
+      <div class="section-title">
+        <span class="section-title-text" id="detail-title">Detail</span>
+        <span class="section-title-sub" id="detail-sub"></span>
+      </div>
+    </div>
+    <div class="col-8 widget-card" id="detail-anchor">
+      <div class="widget-title">
+        <span class="widget-title-text" id="chart-title">Price</span>
+        <span class="widget-timestamp" id="chart-timestamp"></span>
+      </div>
+      <div class="chart-body chart-dotted-background">
+        <div id="price-chart" class="chart-container" style="height:320px;"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">52w High</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="kpi-value" id="kpi-w52h">—</div>
+        <div class="kpi-dist" id="kpi-w52h-d"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">52w Low</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="kpi-value" id="kpi-w52l">—</div>
+        <div class="kpi-dist" id="kpi-w52l-d"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">50d MA</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="kpi-value" id="kpi-ma50">—</div>
+        <div class="kpi-dist" id="kpi-ma50-d"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-2 widget-card">
+      <div class="widget-title"><span class="widget-title-text">200d MA</span></div>
+      <div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">
+        <div class="kpi-value" id="kpi-ma200">—</div>
+        <div class="kpi-dist" id="kpi-ma200-d"></div>
+        <div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>
+      </div>
+    </div>
+    <div class="col-8 widget-card">
+      <div class="widget-title">
+        <span class="widget-title-text" id="active-signals-title">Active signals</span>
+      </div>
+      <div class="table-card" id="active-signals"></div>
+    </div>
+
+    <!-- ── Trail ──────────────────────────────────────────────── -->
+    <div class="col-8">
+      <div class="section-title">
+        <span class="section-title-text">Alert Trail</span>
+        <span class="section-title-sub">every push, ranked by layer reach × exposure × magnitude</span>
+      </div>
+    </div>
+    <div class="col-8 widget-card">
+      <div class="timeline-controls">
+        <div class="tab tab-pill tab-s" id="timeline-tabs"></div>
+      </div>
+      <div class="table-card" id="timeline"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var OWNER = "shangguanfuhao1994";
+  var SIGNALS = "/alva/home/" + OWNER + "/feeds/nvda-tsla-aapl-watch-signals/v1/data";
+  var PULSE = "/alva/home/" + OWNER + "/feeds/nvda-tsla-aapl-watch-pulse/v1/data";
+
+  var COLORS = { line: "#3d8bd1", text7: "rgba(0,0,0,0.7)" };
+  var state = { snapshot: [], trail: [], pulseItems: [], sentiment: {}, series: {}, selected: null, filter: "All" };
+
+  function createAlvaClientConfig() {
+    var params = new URLSearchParams(window.location.search);
+    var pbsvToken = window.alva && window.alva.udf && window.alva.udf.getViewerToken ? window.alva.udf.getViewerToken() : undefined;
+    var apiOrigin = params.get("api_origin");
+    var cfg = {};
+    if (pbsvToken) cfg.pbsvToken = pbsvToken;
+    if (apiOrigin) cfg.baseUrl = apiOrigin.replace(/\/$/, "");
+    return cfg;
+  }
+  function createAlvaClient() { return new AlvaToolkit.AlvaClient(createAlvaClientConfig()); }
+  function readPath(p) { return createAlvaClient().fs.read({ path: p }); }
+
+  function flatten(rows) {
+    var out = [];
+    (rows || []).forEach(function (r) {
+      if (r && r.items && Array.isArray(r.items)) {
+        r.items.forEach(function (it) { out.push(Object.assign({ date: r.date }, it)); });
+      } else if (r) out.push(r);
+    });
+    return out;
+  }
+  function pctFmt(x, d) {
+    if (x === null || x === undefined || isNaN(x)) return "—";
+    return (x >= 0 ? "+" : "") + (x * 100).toFixed(d === undefined ? 1 : d) + "%";
+  }
+  function moneyFmt(x) { return x === null || x === undefined || isNaN(x) ? "—" : "$" + Number(x).toFixed(2); }
+  function etTime(ms) {
+    try {
+      return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms)) + " ET";
+    } catch (e) { return new Date(ms).toISOString().slice(5, 16).replace("T", " "); }
+  }
+  function chgClass(v) { return v >= 0 ? "chg-up" : "chg-down"; }
+  function tierTag(tier, size) {
+    var cls = "tag " + (size || "tag-sm");
+    if (tier === "URGENT") return '<span class="' + cls + '" style="background:var(--main-m4-10);color:var(--main-m4)">URGENT</span>';
+    if (tier === "NOTABLE") return '<span class="' + cls + '" style="background:var(--main-m5-10);color:var(--main-m5)">NOTABLE</span>';
+    if (tier === "WATCH") return '<span class="' + cls + '" style="background:var(--main-m2-10);color:var(--main-m2)">WATCH</span>';
+    return '<span class="' + cls + '">CALM</span>';
+  }
+  function sigTag(type) {
+    return '<span class="tag tag-xs" style="background:var(--main-m5-10);color:var(--main-m5)">' + String(type).replace(/_/g, " ") + "</span>";
+  }
+  function layerTag(layer) {
+    var color = layer === "macro" ? "m1" : layer === "industry" ? "m2" : "m6";
+    return '<span class="tag tag-xs" style="background:var(--main-' + color + '-10);color:var(--main-' + color + ')">' + layer.toUpperCase() + "</span>";
+  }
+  function parseSignals(row) { try { return JSON.parse(row.signals || "[]"); } catch (e) { return []; } }
+  function byLayer(layer) { return state.snapshot.filter(function (r) { return r.layer === layer; }); }
+
+  // ── header strip ──
+  function renderHeader() {
+    var companies = byLayer("company");
+    var weighted = companies.reduce(function (a, r) { return a + (r.exposure || 0) * (r.dayChangePct || 0); }, 0);
+    var el = document.getElementById("hd-move");
+    el.textContent = pctFmt(weighted);
+    el.className = "kpi-value " + chgClass(weighted);
+    document.getElementById("hd-weights").textContent =
+      companies.slice().sort(function (a, b) { return b.exposure - a.exposure; })
+        .map(function (r) { return r.symbol + " " + Math.round(r.exposure * 100) + "%"; }).join(" · ") + " (example weights)";
+
+    var loudest = state.snapshot.slice().sort(function (a, b) { return (b.priority || 0) - (a.priority || 0) || (b.score || 0) - (a.score || 0); })[0];
+    if (loudest && (loudest.score || 0) > 0) {
+      document.getElementById("hd-loudest").innerHTML = loudest.symbol + " " + tierTag(loudest.tier, "tag-sm");
+      document.getElementById("hd-loudest-sub").textContent = (parseSignals(loudest)[0] || {}).detail || "";
+    } else {
+      document.getElementById("hd-loudest").textContent = "All quiet";
+      document.getElementById("hd-loudest-sub").textContent = "no active signals across layers";
+    }
+
+    var vix = byLayer("macro").find(function (r) { return r.symbol === "VIX"; });
+    var y10 = byLayer("macro").find(function (r) { return r.symbol === "US10Y"; });
+    var y2 = byLayer("macro").find(function (r) { return r.symbol === "US2Y"; });
+    document.getElementById("hd-vix").textContent = vix ? "VIX " + vix.value.toFixed(1) + " · " + (vix.band || "") : "—";
+    document.getElementById("hd-rates").textContent = (y10 ? "10Y " + y10.value.toFixed(2) + "%" : "") + (y2 ? " · 2Y " + y2.value.toFixed(2) + "%" : "");
+
+    var cats = companies.filter(function (r) { return r.nextEarnings; })
+      .sort(function (a, b) { return a.nextEarnings < b.nextEarnings ? -1 : 1; });
+    if (cats.length) {
+      document.getElementById("hd-catalyst").textContent = cats[0].symbol + " earnings";
+      document.getElementById("hd-catalyst-sub").textContent = cats[0].nextEarnings +
+        (cats[1] ? " · then " + cats[1].symbol + " " + cats[1].nextEarnings : "");
+    } else {
+      document.getElementById("hd-catalyst").textContent = "None scheduled";
+      document.getElementById("hd-catalyst-sub").textContent = "next 90 days";
+    }
+
+    var latest = companies[0];
+    document.getElementById("header-freshness").textContent =
+      (latest && latest.marketOpen ? "live" : "market closed") + " · updated " + (latest ? etTime(latest.date) : "—") +
+      " · balanced sensitivity · swing horizon";
+  }
+
+  // ── macro panel ──
+  function renderMacro() {
+    var host = document.getElementById("macro-cards");
+    host.innerHTML = byLayer("macro").map(function (r) {
+      var sigs = parseSignals(r);
+      var isRate = r.symbol === "US10Y" || r.symbol === "US2Y";
+      var val = r.symbol === "VIX" ? r.value.toFixed(1)
+        : isRate ? r.value.toFixed(2) + "%"
+        : r.symbol === "SPX" ? Number(r.value).toLocaleString("en-US", { maximumFractionDigits: 0 })
+        : moneyFmt(r.value);
+      var chg = isRate ? ((r.dayChangePct >= 0 ? "+" : "") + (r.dayChangePct * 10000).toFixed(0) + "bps")
+        : pctFmt(r.dayChangePct);
+      var stale = r.fresh ? "" : " · as of " + String(r.asOf).slice(5, 10);
+      return '<div class="widget-card">' +
+        '<div class="widget-title"><span class="widget-title-text">' + r.display + "</span>" +
+        (r.band ? '<span class="tag tag-xs">' + r.band + "</span>" : "") + "</div>" +
+        '<div class="widget-body fill" style="background:var(--grey-g01);padding:var(--spacing-m) var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">' +
+        '<div class="mid-value">' + val + "</div>" +
+        '<div class="sub-line"><span class="' + chgClass(r.dayChangePct) + '">' + chg + "</span> · " + (r.sigma || 0).toFixed(1) + "σ" + stale + "</div>" +
+        (sigs.length ? '<div class="sig-tags">' + sigs.map(function (s) { return sigTag(s.type); }).join("") + "</div>" : "") +
+        '<div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>' +
+        "</div></div>";
+    }).join("");
+  }
+
+  // ── industry panel ──
+  function renderIndustry() {
+    var host = document.getElementById("industry-cards");
+    host.innerHTML = byLayer("industry")
+      .sort(function (a, b) { return b.exposure - a.exposure; })
+      .map(function (r) {
+        var sigs = parseSignals(r);
+        var cycle = r.ma200 ? pctFmt(r.value / r.ma200 - 1) + " vs 200d MA" : "";
+        var range = (r.w52h && r.w52l) ? Math.round((r.value - r.w52l) / (r.w52h - r.w52l) * 100) + "th pct of 52w range" : "";
+        return '<div class="widget-card">' +
+          '<div class="widget-title"><span class="widget-title-text">' + r.display + ' <span class="sub-line">' + r.symbol + "</span></span>" + tierTag(r.tier) + "</div>" +
+          '<div class="widget-body" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">' +
+          '<div class="value-line"><span class="mid-value">' + moneyFmt(r.value) + '</span><span class="' + chgClass(r.dayChangePct) + '">' + pctFmt(r.dayChangePct) + "</span></div>" +
+          '<div class="sub-line">move = ' + (r.sigma || 0).toFixed(1) + "× ATR · cycle: " + cycle + "</div>" +
+          '<div class="sub-line">' + range + "</div>" +
+          '<div class="sub-line">covers ' + (r.industry || "") + " (" + Math.round(r.exposure * 100) + "% of portfolio)</div>" +
+          (sigs.length ? '<div class="sig-tags">' + sigs.map(function (s) { return sigTag(s.type); }).join("") + "</div>" : "") +
+          '<div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>' +
+          "</div></div>";
+      }).join("");
+  }
+
+  // ── company panel (weight-sized cards) ──
+  function renderCompany() {
+    var host = document.getElementById("company-cards");
+    var rows = byLayer("company").slice().sort(function (a, b) { return b.exposure - a.exposure || (b.score || 0) - (a.score || 0); });
+    var spans = rows.length === 3 ? [4, 2, 2] : rows.length === 2 ? [4, 4] : [8];
+    host.innerHTML = rows.map(function (r, i) {
+      var sigs = parseSignals(r);
+      var tags = sigs.map(function (s) { return sigTag(s.type); }).join("");
+      var earn = r.nextEarnings ? '<span class="tag tag-xs">📅 earnings ' + r.nextEarnings + "</span>" : "";
+      var sent = state.sentiment[r.symbol];
+      var sentHtml = "";
+      if (sent && (sent.bullKols7d + sent.bearKols7d) > 0) {
+        var ratio = sent.bullRatio;
+        sentHtml = '<div class="sub-line" style="width:100%;margin-top:var(--spacing-xs);">KOL sentiment (7d): ' +
+          sent.bullKols7d + " bull / " + sent.bearKols7d + " bear" +
+          '<div class="sentiment-bar"><div style="width:' + Math.round(ratio * 100) + '%"></div></div></div>';
+      }
+      return '<div class="col-' + spans[i] + ' widget-card ticker-card' + (state.selected === r.symbol ? " is-focus" : "") + '" data-symbol="' + r.symbol + '">' +
+        '<div class="widget-title"><span class="widget-title-text">' + r.symbol +
+        ' <span class="sub-line">' + (r.display || "") + " · " + Math.round(r.exposure * 100) + "%</span></span>" + tierTag(r.tier) + "</div>" +
+        '<div class="widget-body" style="background:var(--grey-g01);padding:var(--spacing-l);flex-direction:column;align-items:flex-start;gap:2px;">' +
+        '<div class="value-line"><span class="big-value">' + moneyFmt(r.value) + '</span>' +
+        '<span class="' + chgClass(r.dayChangePct) + '" style="font-size:14px;">' + pctFmt(r.dayChangePct) + " today</span></div>" +
+        '<div class="sub-line">move = ' + (r.sigma || 0).toFixed(1) + "× its ATR · volume " + (r.volPace || 0).toFixed(1) + "× pace · vs " + (r.benchmark || "—") + "</div>" +
+        '<div class="sub-line">big move for ' + r.symbol + " ≥ " + ((r.atrPct || 0) * 150).toFixed(1) + "%</div>" +
+        '<div class="sig-tags">' + (tags || earn ? tags + earn : '<span class="sub-line">no active signals</span>') + "</div>" +
+        sentHtml +
+        '<div class="alva-watermark"><img src="https://alva-ai-static.b-cdn.net/icons/alva-watermark.svg" alt="Alva" /></div>' +
+        "</div></div>";
+    }).join("");
+    host.querySelectorAll(".ticker-card").forEach(function (el) {
+      el.addEventListener("click", function () { selectTicker(el.getAttribute("data-symbol"), true); });
+    });
+  }
+
+  // ── detail ──
+  var chart = null;
+  function downsample30m(bars) {
+    var buckets = {};
+    bars.forEach(function (b) {
+      var k = Math.floor(b.date / 1800000) * 1800000;
+      if (!buckets[k] || b.date > buckets[k].date) buckets[k] = { date: b.date, close: b.close, bucket: k };
+    });
+    return Object.keys(buckets).sort().map(function (k) { return [buckets[k].bucket + 1800000, buckets[k].close]; });
+  }
+  function renderDetail() {
+    var r = byLayer("company").find(function (x) { return x.symbol === state.selected; });
+    if (!r) return;
+    document.getElementById("detail-title").textContent = r.symbol + " — " + (r.display || "");
+    document.getElementById("detail-sub").textContent = Math.round(r.exposure * 100) + "% of portfolio · benchmark " + (r.benchmark || "—") + " · big move ≥ " + ((r.atrPct || 0) * 150).toFixed(1) + "%";
+    document.getElementById("chart-title").textContent = r.symbol + " — 30-min bars, last 5 sessions";
+    document.getElementById("chart-timestamp").textContent = r.marketOpen ? "live · " + etTime(r.date) : "as of " + (r.asOf || "") + " close";
+
+    [["kpi-w52h", r.w52h], ["kpi-w52l", r.w52l], ["kpi-ma50", r.ma50], ["kpi-ma200", r.ma200]].forEach(function (k) {
+      document.getElementById(k[0]).textContent = moneyFmt(k[1]);
+      var dEl = document.getElementById(k[0] + "-d");
+      if (k[1]) {
+        var dist = r.value / k[1] - 1;
+        dEl.textContent = pctFmt(dist) + " away";
+        dEl.className = "kpi-dist " + chgClass(dist);
+      } else dEl.textContent = "";
+    });
+
+    var sigs = parseSignals(r);
+    var host = document.getElementById("active-signals");
+    document.getElementById("active-signals-title").textContent = "Active signals — " + r.symbol;
+    if (!sigs.length) {
+      host.innerHTML = '<div class="empty-note">No active signals for ' + r.symbol + " this cycle — watching quietly.</div>";
+    } else {
+      host.innerHTML = '<div class="table-row table-header"><div class="table-cell">Signal</div><div class="table-cell">Reading</div><div class="table-cell">Score</div></div>' +
+        sigs.map(function (s) {
+          return '<div class="table-row table-body-row"><div class="table-cell">' + sigTag(s.type) + '</div><div class="table-cell">' + s.detail + '</div><div class="table-cell">+' + s.score + "</div></div>";
+        }).join("");
+      initTableAlignment(host);
+    }
+
+    var data = downsample30m(state.series[r.symbol] || []);
+    requestAnimationFrame(function () {
+      var el = document.getElementById("price-chart");
+      if (!chart) chart = echarts.init(el);
+      var AX = {
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { fontSize: 10, color: COLORS.text7, fontFamily: "'Delight', -apple-system, 'OPPO Sans 4.0', BlinkMacSystemFont, sans-serif", margin: 8 },
+        splitLine: { show: false },
+      };
+      chart.setOption({
+        grid: { top: 8, right: 4, bottom: 4, left: 4, containLabel: true },
+        tooltip: {
+          trigger: "axis", backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(0,0,0,0.08)",
+          borderWidth: 1, borderRadius: 6, padding: 12,
+          textStyle: { fontFamily: "'Delight', -apple-system, 'OPPO Sans 4.0', BlinkMacSystemFont, sans-serif", fontSize: 12, fontWeight: 400, color: "rgba(0,0,0,0.9)" },
+          axisPointer: { type: "line", lineStyle: { color: "rgba(0,0,0,0.1)", width: 1 } },
+          extraCssText: "box-shadow:none;",
+          formatter: function (params) {
+            var p = params[0];
+            return '<div style="font-size:12px;color:rgba(0,0,0,0.7);margin-bottom:6px;">' + etTime(p.value[0]) + "</div>" +
+              '<div style="display:flex;align-items:center;gap:6px;line-height:20px;">' +
+              '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;flex-shrink:0;background:' + p.color + ';"></span>' +
+              '<span style="color:rgba(0,0,0,0.9);">' + r.symbol + '</span>' +
+              '<span style="color:rgba(0,0,0,0.9);margin-left:auto;">$' + Number(p.value[1]).toFixed(2) + "</span></div>";
+          },
+        },
+        xAxis: Object.assign({ type: "time", boundaryGap: false }, AX, {
+          axisLabel: Object.assign({}, AX.axisLabel, {
+            formatter: function (v) {
+              try {
+                return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }).format(new Date(v));
+              } catch (e) { return v; }
+            },
+          }),
+        }),
+        yAxis: Object.assign({ type: "value", scale: true }, AX, {
+          axisLabel: Object.assign({}, AX.axisLabel, { formatter: function (v) { return "$" + v; } }),
+        }),
+        series: [{
+          type: "line", name: r.symbol, data: data,
+          lineStyle: { width: 1, color: COLORS.line }, itemStyle: { color: COLORS.line },
+          smooth: 0.1, symbol: "circle", symbolSize: 10, showSymbol: false,
+          emphasis: { itemStyle: { borderColor: "#ffffff", borderWidth: 1, color: COLORS.line } },
+          areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: "rgba(61,139,209,0.15)" }, { offset: 1, color: "rgba(61,139,209,0)" },
+          ]) },
+        }],
+      });
+      chart.resize();
+    });
+  }
+
+  function selectTicker(sym, scroll) {
+    state.selected = sym;
+    renderCompany();
+    renderDetail();
+    if (scroll) {
+      var el = document.getElementById("detail-anchor");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  // ── trail ──
+  function renderTimelineTabs() {
+    var opts = ["All", "Macro", "Industry"].concat(byLayer("company").map(function (r) { return r.symbol; }));
+    var host = document.getElementById("timeline-tabs");
+    host.innerHTML = opts.map(function (s) {
+      return '<div class="tab-item' + (state.filter === s ? " active" : "") + '" data-sym="' + s + '">' + s + "</div>";
+    }).join("");
+    host.querySelectorAll(".tab-item").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.filter = el.getAttribute("data-sym");
+        renderTimelineTabs();
+        renderTimeline();
+      });
+    });
+  }
+  function renderTimeline() {
+    var host = document.getElementById("timeline");
+    var rows = state.trail.concat(state.pulseItems.map(function (r) {
+      return { date: r.date, layer: r.layer || "company", symbol: r.symbol, type: r.kind, score: 0, tier: "NOTABLE", priority: r.priority, exposure: null, detail: r.detail, value: null };
+    })).sort(function (a, b) { return b.date - a.date; });
+    if (state.filter === "Macro") rows = rows.filter(function (r) { return r.layer === "macro"; });
+    else if (state.filter === "Industry") rows = rows.filter(function (r) { return r.layer === "industry"; });
+    else if (state.filter !== "All") rows = rows.filter(function (r) { return r.symbol === state.filter; });
+    if (!rows.length) {
+      host.innerHTML = '<div class="empty-note">No alerts on the trail yet' + (state.filter !== "All" ? " for " + state.filter : "") + ". Every push lands here with its layer, priority, and reading — phone and web never drift apart.</div>";
+      return;
+    }
+    host.innerHTML = '<div class="table-row table-header">' +
+      '<div class="table-cell">Time</div><div class="table-cell">Layer</div><div class="table-cell">Entity</div>' +
+      '<div class="table-cell">Tier</div><div class="table-cell">Signal</div><div class="table-cell">Reading</div><div class="table-cell">Priority</div>' +
+      "</div>" +
+      rows.slice(0, 80).map(function (r) {
+        return '<div class="table-row table-body-row">' +
+          '<div class="table-cell">' + etTime(r.date) + "</div>" +
+          '<div class="table-cell">' + layerTag(r.layer) + "</div>" +
+          '<div class="table-cell">' + r.symbol + "</div>" +
+          '<div class="table-cell">' + tierTag(r.tier, "tag-xs") + "</div>" +
+          '<div class="table-cell">' + sigTag(r.type) + "</div>" +
+          '<div class="table-cell">' + (r.detail || "") + "</div>" +
+          '<div class="table-cell">' + (r.priority !== null && r.priority !== undefined ? Number(r.priority).toFixed(1) : "—") + "</div>" +
+        "</div>";
+      }).join("");
+    initTableAlignment(host);
+  }
+
+  // ── table alignment (design contract) ──
+  function initTableAlignment(tableEl) {
+    var rows = tableEl.querySelectorAll(".table-row");
+    if (rows.length === 0) return;
+    var colCount = rows[0].querySelectorAll(".table-cell").length;
+    rows.forEach(function (row) {
+      row.style.removeProperty("min-width");
+      var cells = row.querySelectorAll(".table-cell");
+      for (var i = 0; i < cells.length; i++) {
+        cells[i].style.removeProperty("flex");
+        cells[i].style.removeProperty("min-width");
+        cells[i].style.removeProperty("width");
+      }
+    });
+    var colWidths = [];
+    for (var col = 0; col < colCount; col++) {
+      var maxW = 0;
+      rows.forEach(function (row) {
+        var cell = row.querySelectorAll(".table-cell")[col];
+        if (cell) maxW = Math.max(maxW, cell.scrollWidth);
+      });
+      colWidths.push(maxW);
+    }
+    var totalContent = 0;
+    for (var i = 0; i < colWidths.length; i++) totalContent += colWidths[i];
+    var gapTotal = (colCount - 1) * 16;
+    var available = tableEl.clientWidth - gapTotal;
+    var resolved = [];
+    for (var c = 0; c < colCount; c++) {
+      var proportional = Math.round((colWidths[c] / totalContent) * available);
+      resolved.push(Math.max(colWidths[c], proportional));
+    }
+    var totalWidth = gapTotal;
+    for (var c2 = 0; c2 < colCount; c2++) {
+      totalWidth += resolved[c2];
+      rows.forEach(function (row) {
+        var cell = row.querySelectorAll(".table-cell")[c2];
+        if (cell) cell.style.flex = "0 0 " + resolved[c2] + "px";
+      });
+    }
+    rows.forEach(function (row) { row.style.minWidth = totalWidth + "px"; });
+  }
+  window.initTableAlignment = initTableAlignment;
+
+  // ── boot ──
+  function focusParam() {
+    var params = new URLSearchParams(window.location.search);
+    var f = params.get("focus") || (window.location.hash || "").replace("#", "");
+    return f ? f.toUpperCase() : null;
+  }
+
+  Promise.all([
+    readPath(SIGNALS + "/watch/snapshot/@last/1"),
+    readPath(SIGNALS + "/watch/signals/@last/120").catch(function () { return []; }),
+    readPath(PULSE + "/pulse/items/@last/60").catch(function () { return []; }),
+    readPath(PULSE + "/pulse/indicators/@last/1").catch(function () { return []; }),
+  ]).then(function (res) {
+    state.snapshot = flatten(res[0]);
+    state.trail = flatten(res[1]);
+    state.pulseItems = flatten(res[2]);
+    flatten(res[3]).forEach(function (r) { state.sentiment[r.symbol] = r; });
+
+    var companies = byLayer("company");
+    var symbols = companies.map(function (r) { return r.symbol; });
+    var f = focusParam();
+    state.selected = f && symbols.indexOf(f) >= 0 ? f
+      : (companies.slice().sort(function (a, b) { return (b.priority || 0) - (a.priority || 0) || b.exposure - a.exposure; })[0] || {}).symbol;
+    if (f && symbols.indexOf(f) >= 0) state.filter = f;
+
+    renderHeader();
+    renderMacro();
+    renderIndustry();
+    renderCompany();
+    renderTimelineTabs();
+    renderTimeline();
+
+    return Promise.all(symbols.map(function (s) {
+      return readPath(SIGNALS + "/market/" + s + "/@last/500").then(function (bars) {
+        state.series[s] = flatten(bars);
+      }).catch(function () { state.series[s] = []; });
+    }));
+  }).then(function () {
+    renderDetail();
+    if (focusParam()) {
+      var el = document.getElementById("detail-anchor");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }).catch(function (err) {
+    document.getElementById("company-cards").innerHTML =
+      '<div class="col-8 empty-note">Failed to load feed data: ' + String(err && err.message || err) + "</div>";
+  });
+
+  window.addEventListener("resize", function () {
+    if (chart) chart.resize();
+    document.querySelectorAll(".table-card").forEach(function (el) { initTableAlignment(el); });
+  });
+
+  // Canonical tab handler (design contract): resize ECharts + realign tables
+  // inside a panel when a tab switch reveals it.
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.addEventListener("click", function (e) {
+      var item = e.target.closest(".tab-item");
+      if (!item) return;
+      var group = tab.dataset.tabGroup;
+      var panels = group ? document.querySelectorAll('[data-tab-panel][data-tab-group="' + group + '"]') : [];
+      panels.forEach(function (p) {
+        p.style.display = p.dataset.tabPanel === item.dataset.tab ? "" : "none";
+      });
+      var active = group ? document.querySelector('[data-tab-panel="' + item.dataset.tab + '"][data-tab-group="' + group + '"]') : null;
+      if (active) {
+        active.querySelectorAll("[_echarts_instance_]").forEach(function (el) {
+          var inst = echarts.getInstanceByDom(el);
+          if (inst) inst.resize();
+        });
+        active.querySelectorAll(".table-card").forEach(function (el) {
+          if (typeof initTableAlignment === "function") initTableAlignment(el);
+        });
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>

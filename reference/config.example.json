@@ -1,0 +1,47 @@
+{
+  "playbook": "nvda-tsla-aapl-watch",
+  "created_at": "2025-07-11T04:00:00Z",
+  "sensitivity": "high",
+  "tickers": [
+    {
+      "symbol": "NVDA",
+      "display": "NVIDIA",
+      "sector": "Semiconductors",
+      "atr_pct": 3.8,
+      "avg_volume": 45000000,
+      "next_catalyst": "Earnings 2025-08-27"
+    },
+    {
+      "symbol": "TSLA",
+      "display": "Tesla",
+      "sector": "EV/Auto",
+      "atr_pct": 4.2,
+      "avg_volume": 95000000,
+      "next_catalyst": "None known"
+    },
+    {
+      "symbol": "AAPL",
+      "display": "Apple",
+      "sector": "Technology",
+      "atr_pct": 1.6,
+      "avg_volume": 55000000,
+      "next_catalyst": "WWDC 2025-06-09"
+    }
+  ],
+  "thresholds": {
+    "notable_score": 3,
+    "urgent_score": 4,
+    "cooldown_minutes": 90,
+    "news_lookback_minutes": 60
+  },
+  "schedule": {
+    "cron": "*/5 9-16 * * 1-5",
+    "timezone": "America/New_York",
+    "note": "Every 5 min, 9 AM–4 PM ET, Mon–Fri"
+  },
+  "telegram": {
+    "token_file": "~/.claude/channels/telegram/.env",
+    "access_file": "~/.claude/channels/telegram/access.json"
+  },
+  "dashboard_path": "~/.alva/playbooks/nvda-tsla-aapl-watch/dashboard.html"
+}
